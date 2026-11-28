@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -28,7 +28,7 @@
         <a href="#how">How it works</a>
         <a href="#safety">Safety</a>
         <a href="#waitlist">Waitlist</a>
-        <a href="#report">Report a bug</a>
+        <a href="#waitlist" data-code-soon="bug">Report a bug</a>
       </nav>
       <div class="nav__actions">
         <a class="icon-link" href="#waitlist" data-code-soon aria-label="Source code (coming soon)">
@@ -45,7 +45,7 @@
       <a href="#how">How it works</a>
       <a href="#safety">Safety</a>
       <a href="#waitlist">Waitlist</a>
-      <a href="#report">Report a bug</a>
+      <a href="#waitlist" data-code-soon="bug">Report a bug</a>
     </nav>
   </header>
 
@@ -301,59 +301,6 @@
       </div>
     </section>
 
-    <!-- Report a bug -->
-    <section class="section section--panel" id="report">
-      <div class="wrap report">
-        <header class="section__head reveal">
-          <p class="kicker">Report a bug</p>
-          <h2>Something broke? Tell us.</h2>
-          <p>Already testing Orbito? This opens a pre-filled issue on GitHub, where you can add screenshots before you submit. Nothing is sent until you do.</p>
-        </header>
-        <form class="form reveal" data-bug-form novalidate>
-          <div class="form__row">
-            <label>Type
-              <select name="kind">
-                <option value="bug">Something didn't work</option>
-                <option value="speech">It heard me wrong</option>
-                <option value="crash">It crashed or froze</option>
-                <option value="install">Install problem</option>
-                <option value="idea">Idea or request</option>
-              </select>
-            </label>
-            <label>macOS version
-              <select name="macos">
-                <option>macOS 26 Tahoe</option>
-                <option>macOS 15 Sequoia</option>
-                <option>macOS 14 Sonoma</option>
-                <option>Not sure</option>
-              </select>
-            </label>
-          </div>
-          <label><span>Short title <span class="req">required</span></span>
-            <input name="title" type="text" maxlength="120" placeholder="e.g. “Click Sign in” didn't click anything in Chrome" required>
-          </label>
-          <label>What did you say, and what happened?
-            <textarea name="what" rows="4" placeholder="I said “put Safari on the left half”. The notch showed Done, but the window didn't move."></textarea>
-          </label>
-          <label>What did you expect?
-            <textarea name="expected" rows="2" placeholder="Safari should fill the left half of the screen."></textarea>
-          </label>
-          <div class="form__row">
-            <label>Orbito version
-              <input name="version" type="text" placeholder="Settings → About" maxlength="20">
-            </label>
-            <label>App you were using
-              <input name="app" type="text" placeholder="e.g. Chrome, Finder" maxlength="40">
-            </label>
-          </div>
-          <p class="small">Helpful extra: Orbito's log is at <code>~/Library/Application Support/Orbito/backend.log</code> (or Settings → Show log). It never contains what you said.</p>
-          <div class="form__actions">
-            <button class="btn btn--primary" type="submit">Open issue on GitHub</button>
-            <span class="form__error" data-form-error role="alert"></span>
-          </div>
-        </form>
-      </div>
-    </section>
   </main>
 
   <footer class="footer">
@@ -361,11 +308,11 @@
       <a class="brand brand--sm" href="#top" aria-label="Back to top">
         <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><use href="#orbito-glyph"/></svg><span>rbito</span>
       </a>
-      <p>A voice agent for macOS. Built by <a href="https://github.com/Niket420" target="_blank" rel="noopener">Niket</a>.</p>
+      <p>A voice agent for macOS. Built by Niket.</p>
       <nav aria-label="Footer">
         <a href="#waitlist" data-code-soon>Source code</a>
         <a href="#waitlist">Join waitlist</a>
-        <a href="#report">Report a bug</a>
+        <a href="#waitlist" data-code-soon="bug">Report a bug</a>
       </nav>
     </div>
   </footer>
@@ -374,9 +321,9 @@
   <dialog class="soon" id="code-soon" aria-labelledby="soon-title">
     <button class="soon__close" type="button" data-soon-close aria-label="Close">×</button>
     <svg class="soon__glyph" viewBox="0 0 64 48" aria-hidden="true"><use href="#orbito-glyph"/></svg>
-    <p class="kicker">Open source, soon</p>
-    <h3 id="soon-title">The code isn't public <em>yet.</em></h3>
-    <p>Orbito is still being polished. Once it's ready, the full source goes up on GitHub for anyone to read, run and improve. Until then, join the waitlist and we'll tell you the moment it's out.</p>
+    <p class="kicker" data-soon-kicker>Open source, soon</p>
+    <h3 id="soon-title" data-soon-title>The code isn't public <em>yet.</em></h3>
+    <p data-soon-text></p>
     <div class="soon__actions">
       <a class="btn btn--primary" href="#waitlist" data-soon-join autofocus>Join the waitlist</a>
       <button class="btn btn--ghost" type="button" data-soon-close>Maybe later</button>
@@ -396,6 +343,6 @@
     </symbol>
   </svg>
 
-  <script src="main.js?v=3" defer></script>
+  <script src="main.js?v=5" defer></script>
 </body>
 </html>

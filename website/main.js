@@ -1,6 +1,5 @@
-// Orbito website: the waitlist, the hero demo, command tabs and bug reports.
+// Orbito website: the waitlist, the hero demo, command tabs and "coming soon" popups.
 
-const REPO = "Niket420/Orbito";
 // Waitlist sign-ups go to a Formspree form (free). Create one at formspree.io and paste
 // its ID here, e.g. "xyzabcde". While it's empty, the form explains it isn't connected.
 const WAITLIST_FORM_ID = "xdegvdvr";
@@ -133,16 +132,31 @@ for (const form of $$("[data-waitlist]")) {
 
 /* ---------- "Code coming soon" dialog ---------- */
 const soon = $("#code-soon");
+const SOON_COPY = {
+  code: {
+    kicker: "Open source, soon",
+    title: "The code isn't public <em>yet.</em>",
+    text: "Orbito is still being polished. Once it's ready, the full source goes up on GitHub for anyone to read, run and improve. Until then, join the waitlist and we'll tell you the moment it's out.",
+    joined: "Orbito is still being polished. Once it's ready, the full source goes up on GitHub. You're already on the waitlist, so you'll hear the moment it's out.",
+  },
+  bug: {
+    kicker: "Early access, soon",
+    title: "Nothing to break <em>yet.</em>",
+    text: "Orbito isn't out yet, so there are no bugs for you to find. Join the waitlist, and when your invite arrives you'll get a direct way to report anything that goes wrong.",
+    joined: "Orbito isn't out yet, so there are no bugs for you to find. You're already on the waitlist, and your invite will include a direct way to report anything that goes wrong.",
+  },
+};
 if (soon?.showModal) {
   for (const link of $$("[data-code-soon]")) {
     link.addEventListener("click", (event) => {
       event.preventDefault();
       if (!mobileMenu.hidden) menuButton.click();
       const joined = remembered();
+      const copy = SOON_COPY[link.dataset.codeSoon === "bug" ? "bug" : "code"];
+      $("[data-soon-kicker]", soon).textContent = copy.kicker;
+      $("[data-soon-title]", soon).innerHTML = copy.title;
+      $("[data-soon-text]", soon).textContent = joined ? copy.joined : copy.text;
       $("[data-soon-join]", soon).hidden = joined;
-      $("p:not(.kicker)", soon).textContent = joined
-        ? "Orbito is still being polished. Once it's ready, the full source goes up on GitHub. You're already on the waitlist, so you'll hear the moment it's out."
-        : "Orbito is still being polished. Once it's ready, the full source goes up on GitHub for anyone to read, run and improve. Until then, join the waitlist and we'll tell you the moment it's out.";
       $(".btn--ghost", soon).textContent = joined ? "Got it" : "Maybe later";
       soon.showModal();
     });
@@ -410,50 +424,3 @@ if (reducedMotion) {
     if (entries.some((e) => e.isIntersecting)) { observer.disconnect(); runDemo(); }
   }).observe($(".screen"));
 }
-
-/* ---------- Bug report → pre-filled GitHub issue ---------- */
-const form = $("[data-bug-form]");
-const formError = $("[data-form-error]");
-const KIND_LABELS = { bug: "bug", speech: "speech", crash: "crash", install: "install", idea: "enhancement" };
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(form));
-  const title = data.title.trim();
-  const titleInput = form.elements.title;
-  if (!title) {
-    titleInput.setAttribute("aria-invalid", "true");
-    formError.textContent = "Add a short title so we know what this is about.";
-    titleInput.focus();
-    return;
-  }
-  titleInput.removeAttribute("aria-invalid");
-  formError.textContent = "";
-
-  const kind = form.elements.kind.selectedOptions[0].textContent;
-  const body = [
-    `**Type:** ${kind}`,
-    "",
-    "### What I said and what happened",
-    data.what.trim() || "_Not filled in_",
-    "",
-    "### What I expected",
-    data.expected.trim() || "_Not filled in_",
-    "",
-    "### Environment",
-    `- macOS: ${data.macos}`,
-    `- Orbito version: ${data.version.trim() || "unknown"}`,
-    `- App in front: ${data.app.trim() || "not given"}`,
-    "",
-    "<!-- Screenshots or the relevant lines of ~/Library/Application Support/Orbito/backend.log help a lot. -->",
-  ].join("\n");
-
-  const url = new URL(`https://github.com/${REPO}/issues/new`);
-  url.searchParams.set("title", title);
-  url.searchParams.set("body", body);
-  url.searchParams.set("labels", KIND_LABELS[data.kind] || "bug");
-  window.open(url.toString(), "_blank", "noopener");
-});
-form.elements.title.addEventListener("input", (event) => {
-  if (event.target.value.trim()) { event.target.removeAttribute("aria-invalid"); formError.textContent = ""; }
-});
