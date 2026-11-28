@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -69,6 +69,8 @@
         </div>
 
         <div class="hero__stage reveal" aria-label="Orbito running on a Mac">
+          <div class="macbook">
+          <div class="macbook__lid">
           <div class="screen">
             <div class="screen__menubar">
               <span class="screen__apple"></span><span>Finder</span><span>File</span><span>Edit</span><span>View</span>
@@ -119,6 +121,9 @@
               </svg>
             </div>
             <div class="caption" aria-live="polite"><span class="caption__mic"></span><span data-caption></span></div>
+          </div>
+          </div>
+          <div class="macbook__base" aria-hidden="true"></div>
           </div>
           <p class="stage__note">A real Orbito session, recreated. It cycles through commands people actually say.</p>
         </div>
@@ -391,6 +396,6 @@
     </symbol>
   </svg>
 
-  <script src="main.js" defer></script>
+  <script src="main.js?v=3" defer></script>
 </body>
 </html>

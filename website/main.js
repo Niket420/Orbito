@@ -3,7 +3,7 @@
 const REPO = "Niket420/Orbito";
 // Waitlist sign-ups go to a Formspree form (free). Create one at formspree.io and paste
 // its ID here, e.g. "xyzabcde". While it's empty, the form explains it isn't connected.
-const WAITLIST_FORM_ID = "";
+const WAITLIST_FORM_ID = "xdegvdvr";
 
 document.documentElement.classList.add("js");
 const $ = (selector, root = document) => root.querySelector(selector);

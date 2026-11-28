@@ -196,14 +196,12 @@ h1 em, h2 em { font: italic 400 1.06em/1 var(--serif); letter-spacing: -.01em; c
 /* Mac screen mock */
 .hero__stage { position: relative; }
 .screen {
-  position: relative; aspect-ratio: 16 / 11; overflow: hidden;
-  border-radius: 18px;
+  position: relative; aspect-ratio: 16 / 10.4; overflow: hidden;
   background:
     radial-gradient(120% 90% at 85% 110%, rgba(234,88,12,.35), transparent 55%),
     radial-gradient(90% 70% at 0% 0%, #26201c, transparent 60%),
     linear-gradient(160deg, #1a1614, #0d0c0b 60%);
-  border: 1px solid #262626;
-  box-shadow: 0 0 0 6px #0f0f0f, 0 0 0 7px #232323, 0 40px 80px -30px rgba(0,0,0,.9), 0 30px 120px -40px rgba(249,115,22,.25);
+  border-radius: 8px 8px 3px 3px;
 }
 .screen::after { /* film grain, so the gradient doesn't band */
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .18; mix-blend-mode: overlay;
@@ -217,6 +215,45 @@ h1 em, h2 em { font: italic 400 1.06em/1 var(--serif); letter-spacing: -.01em; c
 }
 .screen__apple { width: 10px; height: 12px; background: rgba(255,255,255,.85); border-radius: 50% 50% 45% 45%; }
 .screen__clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* MacBook frame around the demo */
+.macbook { position: relative; padding-bottom: 18px; }
+@media (min-width: 1101px) { .hero__stage { margin: 0 calc(-1 * clamp(0px, (100vw - var(--wrap)) / 2 - 16px, 48px)) 0 -12px; } }  /* spill into the right margin, never off-screen */
+.macbook__lid {
+  position: relative; width: 93%; margin: 0 auto;
+  padding: 9px 9px 12px;
+  background: linear-gradient(180deg, #0c0c0c, #050505);
+  border-radius: 20px 20px 4px 4px;
+  /* metal rim, then the drop shadow and a faint orange glow */
+  box-shadow:
+    0 0 0 1.5px #3b3b3e, 0 0 0 2.5px #1a1a1b,
+    inset 0 0 0 1px #1d1d1f,
+    0 40px 80px -30px rgba(0,0,0,.9), 0 30px 120px -40px rgba(249,115,22,.28);
+}
+.macbook__lid::after { /* glass glare across the top of the screen */
+  content: ""; position: absolute; inset: 9px 9px 12px; border-radius: 8px 8px 3px 3px; pointer-events: none; z-index: 5;
+  background: linear-gradient(115deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.015) 28%, transparent 42%);
+}
+.macbook__base {
+  position: relative; height: 15px; margin-top: 1px;
+  background: linear-gradient(180deg, #5a5a5e 0%, #2e2e31 18%, #232325 55%, #121213 100%);
+  border-radius: 3px 3px 16px 16px / 3px 3px 12px 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.6);
+}
+.macbook__base::before { /* the dip you lift the lid with */
+  content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 15%; height: 5px; border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #161617, #2a2a2c);
+}
+.macbook__base::after { /* shadow on the "desk" */
+  content: ""; position: absolute; left: 6%; right: 6%; top: 100%; height: 18px; z-index: -1;
+  background: radial-gradient(50% 50% at 50% 0%, rgba(0,0,0,.85), transparent 100%);
+  filter: blur(4px);
+}
+.notch::before { /* the camera */
+  content: ""; position: absolute; top: 9px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #2c3a52 0 25%, #0b0f17 60%); box-shadow: 0 0 0 1px #141414;
+}
 
 /* The notch: a black pill that grows out of the camera housing. */
 .notch {
@@ -483,6 +520,9 @@ h3 { margin: 0; font: 600 18px/1.3 var(--sans); letter-spacing: -.01em; }
   .perms ul { grid-template-columns: 1fr; }
   .form { padding: 20px; }
   .notch[data-phase]:not([data-phase="hidden"]) { width: 88%; }
+  .macbook__lid { width: 92%; padding: 6px 6px 9px; border-radius: 14px 14px 3px 3px; }
+  .macbook__lid::after { inset: 6px 6px 9px; }
+  .macbook__base { height: 11px; }
   .bot-wrap { width: 28%; }
   .caption { max-width: 62%; font-size: 12px; padding: 8px 10px; }
   .footer nav { margin-left: 0; }
