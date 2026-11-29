@@ -272,3 +272,5 @@ xcuserdata/
 .benchmarks/
 .experiments
 .toDo.md
+# Latency benchmark results (scripts/bench_latency.py)
+benchmarks/
