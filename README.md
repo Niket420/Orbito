@@ -108,10 +108,12 @@ Set `ORBITO_SPEECH_PROVIDER=whistle` to keep all audio on your Mac, and
 
 ## The notch and the shortcut
 
-Tap **⌃ Control + ⌥ Option** together in any app and start talking (or hold them
-while you speak and let go to send). Orbito grows down out of the MacBook's camera notch with a live
-waveform. When you stop talking, it transcribes your command, shows it for about a
-second (click ✕ to cancel) and sends it. Tap the keys again to send straight away.
+**Hold ⌃ Control + ⌥ Option** in any app, say what you want, and let go, like push-to-talk.
+Orbito grows down out of the MacBook's camera notch with a live waveform. The microphone
+starts the moment the keys go down, so your first word isn't lost. Pauses are fine while
+you hold, and the command is sent the moment you let go, with no extra wait.
+Or **tap** the keys and just talk: when you stop, it shows your command for about a second
+(click ✕ to cancel) and then sends it. Tap the keys again to send straight away.
 Steps that need approval show **Allow** and **Deny** in the notch. Just say "yes" or
 "no" ("go ahead", "allow", "deny", "cancel" also work), or click.
 

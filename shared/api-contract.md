@@ -162,15 +162,16 @@ messages and controls the stream with JSON text messages:
 | App → backend | Meaning |
 |---|---|
 | `{"mode": "command"}` | Record a command now, until the user stops talking (Silero VAD) |
+| `{"mode": "hold"}` | Push-to-talk: record until `finish`, ignoring pauses (60 s limit) |
 | `{"mode": "idle"}` | Ignore audio |
-| `{"action": "finish"}` | End the current command now |
+| `{"action": "finish"}` | End the current command now (the keys were released) |
 
 | Backend → app | Meaning |
 |---|---|
 | `{"type": "ready"}` | The end-of-speech model is loaded |
 | `{"type": "transcribing"}` | The user stopped talking |
 | `{"type": "transcript", "text": "...", "provider": "whistle"}` | The command as text |
-| `{"type": "no_speech"}` | Nothing was said within 6 s |
+| `{"type": "no_speech"}` | Nothing was said (within 6 s in `command` mode, or before `finish` in `hold` mode) |
 | `{"type": "error", "message": "..."}` | The stream can't continue |
 
 After `transcript` or `no_speech`, the stream is idle until the app sets a mode again.

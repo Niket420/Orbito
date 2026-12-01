@@ -37,12 +37,15 @@ enum ShortcutPreset: String, CaseIterable, Identifiable {
 
 /// Recognizes exactly the preset's two modifiers, used alone (so shortcuts like ⌃⌥⌘T,
 /// ⌃⌥Space or ⌃→ never trigger it):
+/// - `.pressed` the moment both keys are down, so the microphone can start before the
+///   user's first word (the press may still turn out to be a tap, a hold or neither)
 /// - a quick tap (released within `holdDelay`) → `.tap`
-/// - holding them → `.holdStarted`, then `.holdEnded` on release (hold-to-talk), or
-///   `.holdCancelled` if another key or modifier joins in.
+/// - holding them → `.holdStarted`, then `.holdEnded` as soon as either key is released
+///   (push-to-talk)
+/// - another key or modifier joining in after `.pressed` → `.cancelled`
 struct ModifierTapDetector {
     enum Event: Equatable {
-        case tap, holdStarted, holdEnded, holdCancelled
+        case pressed, tap, holdStarted, holdEnded, cancelled
     }
 
     static let relevant: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand, .maskSecondaryFn]
@@ -52,33 +55,48 @@ struct ModifierTapDetector {
     private var pressedAt: TimeInterval?
     private var spoiled = false
     private var holding = false
+    /// The press already ended (a key was released during a hold).
+    private var finished = false
 
     init(target: CGEventFlags) {
         self.target = target
     }
 
+    /// A press that has reported `.pressed` and hasn't ended yet.
+    private var live: Bool { pressedAt != nil && !spoiled && !finished }
+
     /// Feed the current modifier state; returns what happened, if anything.
     mutating func update(flags rawFlags: CGEventFlags, now: TimeInterval, secondsSinceKeyDown: TimeInterval) -> Event? {
         let flags = rawFlags.intersection(Self.relevant)
-        if let pressedAt, !spoiled, secondsSinceKeyDown < now - pressedAt {
+        if live, let pressedAt, secondsSinceKeyDown < now - pressedAt {
             spoiled = true  // another key was pressed while the modifiers were down
-            if holding { holding = false; return .holdCancelled }
+            return .cancelled
         }
         if flags.isEmpty {
-            defer { pressedAt = nil; spoiled = false; holding = false }
-            guard let pressedAt, !spoiled else { return nil }
-            if holding { return .holdEnded }
-            return now - pressedAt < Self.holdDelay ? .tap : nil
+            defer { pressedAt = nil; spoiled = false; holding = false; finished = false }
+            guard live, let pressedAt else { return nil }
+            return holding || now - pressedAt >= Self.holdDelay ? .holdEnded : .tap
         }
         if flags == target {
-            if pressedAt == nil { pressedAt = now }
-            if let pressedAt, !spoiled, !holding, now - pressedAt >= Self.holdDelay {
+            guard let pressedAt else {
+                guard !spoiled else { return nil }
+                self.pressedAt = now
+                return .pressed
+            }
+            if live, !holding, now - pressedAt >= Self.holdDelay {
                 holding = true
                 return .holdStarted
             }
-        } else if !target.isSuperset(of: flags), !spoiled {
+        } else if target.isSuperset(of: flags) {
+            // One of the two keys was let go: a hold ends right away.
+            if live, holding {
+                finished = true
+                return .holdEnded
+            }
+        } else if !spoiled {
+            let wasLive = live
             spoiled = true  // another modifier joined in
-            if holding { holding = false; return .holdCancelled }
+            if wasLive { return .cancelled }
         }
         return nil
     }

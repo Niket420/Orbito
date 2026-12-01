@@ -1,7 +1,10 @@
 """Listening on a live 16 kHz audio stream.
 
-Silero VAD (on-device) notices when the user stops talking, so a command can be
-transcribed and sent without a second key press.
+Two ways to record a command:
+- COMMAND (tap the shortcut): Silero VAD (on-device) notices when the user stops
+  talking, so the command is sent without a second key press.
+- HOLD (hold the shortcut, like push-to-talk): pauses are ignored; the command ends
+  only when the app sends `finish` (the keys were released).
 
 `VoiceStream` is the state machine; the voice-activity scorer is injected so it can be
 tested without models. Audio is kept in memory only.
@@ -32,6 +35,7 @@ SPEECH_PROBABILITY = 0.5
 END_SILENCE_SECONDS = 0.9    # pause that ends a command
 NO_SPEECH_SECONDS = 6.0      # give up if nothing is said after listening starts
 MAX_COMMAND_SECONDS = 20.0
+MAX_HOLD_SECONDS = 60.0      # safety limit if a release is never received
 MIN_SPEECH_SECONDS = 0.3     # shorter bursts (a cough, a click) aren't a command
 
 
@@ -43,6 +47,7 @@ class Scorer(Protocol):
 class Mode(StrEnum):
     IDLE = "idle"
     COMMAND = "command"  # recording a command until the user stops talking
+    HOLD = "hold"        # recording until the app sends finish (key released)
 
 
 @dataclass(frozen=True)
@@ -68,9 +73,9 @@ class VoiceStream:
             self._enter(mode)
 
     def finish(self) -> list[Event]:
-        """End the current command now (the shortcut was pressed again)."""
+        """End the current command now (the shortcut was released or pressed again)."""
         with self._lock:
-            if self.mode != Mode.COMMAND:
+            if self.mode == Mode.IDLE:
                 return []
             return [self._end_command()]
 
@@ -100,6 +105,9 @@ class VoiceStream:
         elif self._heard_speech:
             self._silence += CHUNK_SECONDS
 
+        if self.mode == Mode.HOLD:
+            # Only the key release ends it; pauses to think are fine.
+            return self._end_command() if self._elapsed >= MAX_HOLD_SECONDS else None
         if self._heard_speech and (self._silence >= END_SILENCE_SECONDS
                                    or self._elapsed >= MAX_COMMAND_SECONDS):
             return self._end_command()

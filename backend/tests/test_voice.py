@@ -61,6 +61,31 @@ def test_a_short_burst_is_not_a_command():
     assert [e.kind for e in stream.feed(chunks(20))] == ["no_speech"]
 
 
+def test_hold_ignores_pauses_until_finish():
+    # Speech, a long pause (well past the 0.9 s end-of-speech pause), more speech.
+    stream = VoiceStream(FakeScorer([0.9] * 5 + [0.0] * 40 + [0.9] * 5))
+    stream.set_mode(Mode.HOLD)
+    assert stream.feed(chunks(50)) == []
+    assert stream.mode == Mode.HOLD
+    events = stream.finish()
+    assert [e.kind for e in events] == ["utterance"]
+    assert len(events[0].audio) == CHUNK * 50  # nothing cut at the pause
+    assert stream.mode == Mode.IDLE
+
+
+def test_hold_never_gives_up_on_silence():
+    stream = VoiceStream(FakeScorer())
+    stream.set_mode(Mode.HOLD)
+    assert stream.feed(chunks(100)) == []  # 8 s of silence, still holding
+    assert [e.kind for e in stream.finish()] == ["no_speech"]  # released without speaking
+
+
+def test_hold_has_a_safety_limit():
+    stream = VoiceStream(FakeScorer([0.9] * 1000))
+    stream.set_mode(Mode.HOLD)
+    assert [e.kind for e in stream.feed(chunks(760))] == ["utterance"]  # > 60 s
+
+
 def test_idle_ignores_audio():
     stream = VoiceStream(FakeScorer([0.9] * 50))
     assert stream.feed(chunks(30)) == []

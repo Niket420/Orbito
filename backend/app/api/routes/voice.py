@@ -2,7 +2,9 @@
 
 The app streams raw 16 kHz mono 16-bit PCM as binary messages and controls the
 stream with JSON text messages:
-  {"mode": "command" | "idle"}            start recording a command, or pause
+  {"mode": "command"}                     record a command until the user stops talking
+  {"mode": "hold"}                        record until "finish" (push-to-talk), ignoring pauses
+  {"mode": "idle"}                        ignore audio
   {"action": "finish"}                    end the current command now
 The backend replies with JSON events:
   {"type": "ready"}

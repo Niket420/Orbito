@@ -52,6 +52,7 @@ final class AssistantController {
 
     /// System-wide tap-to-talk shortcut (started by the app delegate).
     let shortcut = VoiceShortcut()
+    /// Tap mode: the transcript is shown this long (✕ cancels) before it's sent.
     static let autoSendDelay: Duration = .milliseconds(1200)
 
     private let handsFree = HandsFreeListener()
@@ -72,6 +73,13 @@ final class AssistantController {
     private var agentIdleTask: Task<Void, Never>?
 
     private var wantsRecording = false
+    /// Shortcut events run one after another (opening the microphone is async).
+    private var shortcutQueue: Task<Void, Never>?
+    /// The keys are down and the microphone is already recording in hold mode, before
+    /// we know whether this press is a hold, a tap or part of another shortcut.
+    private var pressArmed = false
+    /// The command was ended by releasing the keys: send it as soon as the text is back.
+    private var sendOnRelease = false
     private var autoSendTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private var executedKeys = Set<String>()
@@ -151,7 +159,7 @@ final class AssistantController {
 
     /// Stops recording and transcribes. With `autoSend`, the transcript is sent after a
     /// short pause (shown in the notch) instead of waiting in the text box for review.
-    func stopRecording(autoSend: Bool = false) {
+    func stopRecording(autoSend: Bool = false, released: Bool = false) {
         wantsRecording = false
         guard isRecording else { return }
         let samples = audio.stop()
@@ -171,11 +179,12 @@ final class AssistantController {
             do {
                 let result = try await SpeechClient(api: backend.client).transcribe(samples: samples)
                 transcriptionProvider = result.provider
+                isTranscribing = false  // so an immediate send isn't blocked
                 if result.text.trimmed.isEmpty {
                     localError = "I didn't catch that. Could you try again?"
                 } else {
                     draft = result.text
-                    if autoSend { scheduleAutoSend(result.text) }
+                    if autoSend { scheduleAutoSend(result.text, immediately: released) }
                 }
             } catch {
                 localError = error.localizedDescription
@@ -191,22 +200,62 @@ final class AssistantController {
 
     func shortcutEvent(_ event: ModifierTapDetector.Event) {
         Log.app.notice("Shortcut \(String(describing: event), privacy: .public)")
+        let previous = shortcutQueue
+        shortcutQueue = Task { [weak self] in
+            await previous?.value
+            await self?.handleShortcut(event)
+        }
+    }
+
+    /// Push-to-talk (like Wispr Flow): the microphone starts the moment the keys go down,
+    /// pauses are ignored while they're held, and the command is sent on release.
+    /// A quick tap instead listens until you stop talking.
+    private func handleShortcut(_ event: ModifierTapDetector.Event) async {
         switch event {
-        case .tap:
-            shortcutTapped()
-        case .holdStarted:
-            // Hold-to-talk: start now, send on release. Agent mode is already listening.
-            if !isAgentMode && !isHandsFreeListening && !isRecording { shortcutTapped() }
-        case .holdEnded:
-            if !isAgentMode && isHandsFreeListening { handsFree.finish() }
-            else if !isAgentMode && isRecording { stopRecording(autoSend: autoSendEnabled) }
-        case .holdCancelled:
-            if !isAgentMode && isHandsFreeListening {
-                isHandsFreeListening = false
-                audioLevel = 0
-                handsFree.setMode(.idle)
-                refreshHandsFreeMode()
+        case .pressed:
+            guard !isAgentMode, !isHandsFreeListening, !isRecording, isConnected,
+                  !isTaskActive, !isTranscribing, !isSubmitting else { return }
+            do {
+                if handsFree.isOpen { handsFree.setMode(.hold) }
+                else { try await openHandsFree(mode: .hold) }  // mode goes out before any audio
+                pressArmed = true
+            } catch {
+                pressArmed = false  // hands-free unavailable: the hold falls back below
             }
+        case .tap:
+            if pressArmed {
+                // Tap-to-talk: start over, ending when the user stops talking.
+                pressArmed = false
+                handsFree.setMode(.command)
+                beginHandsFreeListening()
+            } else {
+                shortcutTapped()
+            }
+        case .holdStarted:
+            if pressArmed {
+                beginHandsFreeListening()  // show "listening"; it has been recording since the press
+            } else if !isAgentMode && !isHandsFreeListening && !isRecording {
+                shortcutTapped()
+            }
+        case .holdEnded:
+            if pressArmed {
+                pressArmed = false
+                sendOnRelease = true
+                handsFree.finish()
+            } else if !isAgentMode && isHandsFreeListening {
+                sendOnRelease = true
+                handsFree.finish()
+            } else if !isAgentMode && isRecording {
+                stopRecording(autoSend: autoSendEnabled, released: true)
+            }
+        case .cancelled:
+            // The keys were part of another shortcut (⌃⌥→, ⌃⌥⌘T…): drop what was recorded.
+            guard pressArmed else { return }
+            pressArmed = false
+            isHandsFreeListening = false
+            audioLevel = 0
+            handsFree.setMode(.idle)
+            refreshHandsFreeMode()
         }
     }
 
@@ -240,6 +289,7 @@ final class AssistantController {
     /// Turns the microphone stream off (and agent mode with it).
     func stopHandsFree() {
         isHandsFreeListening = false
+        pressArmed = false
         isAgentMode = false
         agentIdleTask?.cancel()
         handsFree.close()
@@ -305,19 +355,20 @@ final class AssistantController {
         }
     }
 
-    private func openHandsFree() async throws {
+    private func openHandsFree(mode: HandsFreeListener.Mode? = nil) async throws {
         guard !handsFree.isOpen else { return }
         handsFree.onLevel = { [weak self] level in
             guard let self, self.isHandsFreeListening else { return }
             self.audioLevel = level
         }
         handsFree.onEvent = { [weak self] event in self?.handle(event) }
-        try await handsFree.open(backend.client)
+        try await handsFree.open(backend.client, mode: mode)
     }
 
     private func beginHandsFreeListening() {
         cancelPendingSend()
         clearFinishedTask()
+        sendOnRelease = false
         isHandsFreeListening = true
     }
 
@@ -333,6 +384,8 @@ final class AssistantController {
         case .transcript(let text, let provider):
             isTranscribing = false
             transcriptionProvider = provider
+            let released = sendOnRelease
+            sendOnRelease = false
             if pendingApproval != nil {
                 if let approved = Self.approvalAnswer(text) { respondToApproval(approved) }
                 refreshHandsFreeMode()
@@ -347,10 +400,11 @@ final class AssistantController {
                 localError = "I didn't catch that. Could you try again?"
             } else {
                 draft = text
-                if autoSendEnabled { scheduleAutoSend(text) }
+                if autoSendEnabled { scheduleAutoSend(text, immediately: released) }
             }
             refreshHandsFreeMode()
         case .noSpeech:
+            sendOnRelease = false
             isHandsFreeListening = false
             audioLevel = 0
             refreshHandsFreeMode()
@@ -386,7 +440,7 @@ final class AssistantController {
     /// After each command: listen again (agent mode or an approval), pause while busy,
     /// or turn the microphone off.
     private func refreshHandsFreeMode() {
-        guard handsFree.isOpen, !isHandsFreeListening, !isTranscribing else { return }
+        guard handsFree.isOpen, !isHandsFreeListening, !isTranscribing, !pressArmed else { return }
         if (isAgentMode || pendingApproval != nil) && !isRecording {
             // Agent mode, or waiting for a spoken "yes" / "no" to an approval.
             handsFree.setMode(.command)
@@ -398,8 +452,15 @@ final class AssistantController {
         }
     }
 
-    private func scheduleAutoSend(_ text: String) {
+    /// Sends the transcript: right away after a key release (push-to-talk), otherwise
+    /// after a short pause shown in the notch, so a misheard command can be cancelled.
+    private func scheduleAutoSend(_ text: String, immediately: Bool = false) {
         autoSendTask?.cancel()
+        if immediately {
+            pendingAutoSend = nil
+            submit()
+            return
+        }
         pendingAutoSend = text
         autoSendTask = Task {
             try? await Task.sleep(for: Self.autoSendDelay)

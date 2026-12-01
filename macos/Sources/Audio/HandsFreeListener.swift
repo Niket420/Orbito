@@ -6,7 +6,12 @@ import Foundation
 @MainActor
 final class HandsFreeListener {
     enum Mode: String {
-        case idle, command
+        /// Ignore audio.
+        case idle
+        /// Record until the user stops talking (end-of-speech detection).
+        case command
+        /// Push-to-talk: record until `finish()`, however long the pauses.
+        case hold
     }
 
     enum Event {
@@ -39,7 +44,8 @@ final class HandsFreeListener {
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
 
-    func open(_ client: APIClient) async throws {
+    /// Opens the stream. `mode` is sent before any audio, so the very first chunk counts.
+    func open(_ client: APIClient, mode: Mode? = nil) async throws {
         guard !isOpen else { return }
         guard await AudioCapture.requestPermission() else {
             throw HandsFreeError.microphoneDenied
@@ -47,6 +53,7 @@ final class HandsFreeListener {
         let socket = client.voiceStream()
         socket.resume()
         self.socket = socket
+        if let mode { setMode(mode) }
         sender.socket = socket
         let sender = self.sender
         try audio.start(keepSamples: false, onChunk: { sender.send($0) }) { [weak self] level in

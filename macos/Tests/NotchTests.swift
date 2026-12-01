@@ -96,27 +96,43 @@ struct ShortcutTests {
     }
 
     @Test func quickTapFires() {
-        #expect(events([(0, .maskControl), (0.05, ctrlOpt), (0.2, .maskAlternate), (0.25, [])]) == [.tap])
+        #expect(events([(0, .maskControl), (0.05, ctrlOpt), (0.2, .maskAlternate), (0.25, [])]) == [.pressed, .tap])
     }
 
     @Test func holdingIsHoldToTalk() {
-        #expect(events([(0, ctrlOpt), (0.4, ctrlOpt), (3, ctrlOpt), (3.1, [])]) == [.holdStarted, .holdEnded])
+        #expect(events([(0, ctrlOpt), (0.4, ctrlOpt), (3, ctrlOpt), (3.1, [])])
+                == [.pressed, .holdStarted, .holdEnded])
+    }
+
+    @Test func releasingOneKeyEndsTheHold() {
+        #expect(events([(0, ctrlOpt), (0.4, ctrlOpt), (3, .maskControl), (3.2, [])])
+                == [.pressed, .holdStarted, .holdEnded])
+    }
+
+    @Test func releaseBeforeTheHoldIsSeenStillEndsIt() {
+        // Released after the hold delay, but before a sample noticed the hold.
+        #expect(events([(0, ctrlOpt), (0.5, [])]) == [.pressed, .holdEnded])
     }
 
     @Test func extraModifierOrKeySpoilsIt() {
         // ⌃⌥⌘ chord
-        #expect(events([(0, ctrlOpt), (0.1, [.maskControl, .maskAlternate, .maskCommand]), (0.2, [])]).isEmpty)
+        #expect(events([(0, ctrlOpt), (0.1, [.maskControl, .maskAlternate, .maskCommand]), (0.2, [])])
+                == [.pressed, .cancelled])
         // ⌃⌥ + a key (e.g. ⌃⌥Space)
-        #expect(events([(0, ctrlOpt), (0.2, [])], keyDownAt: 0.1).isEmpty)
+        #expect(events([(0, ctrlOpt), (0.2, [])], keyDownAt: 0.1) == [.pressed, .cancelled])
         // only one of the two keys
         #expect(events([(0, .maskControl), (0.1, [])]).isEmpty)
+        // ⌘ held first, then ⌃⌥: never starts
+        #expect(events([(0, .maskCommand), (0.1, [.maskCommand, .maskControl, .maskAlternate]),
+                        (0.2, ctrlOpt), (0.3, [])]).isEmpty)
         // a key pressed during a hold cancels it
         #expect(events([(0, ctrlOpt), (0.4, ctrlOpt), (1, ctrlOpt), (1.2, [])], keyDownAt: 0.9)
-                == [.holdStarted, .holdCancelled])
+                == [.pressed, .holdStarted, .cancelled])
     }
 
     @Test func capsLockIsIgnored() {
-        #expect(events([(0, [.maskControl, .maskAlternate, .maskAlphaShift]), (0.1, .maskAlphaShift)]) == [.tap])
+        #expect(events([(0, [.maskControl, .maskAlternate, .maskAlphaShift]), (0.1, .maskAlphaShift)])
+                == [.pressed, .tap])
     }
 }
 
