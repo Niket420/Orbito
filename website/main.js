@@ -23,14 +23,14 @@ for (const link of $$("a", mobileMenu)) {
   link.addEventListener("click", () => { menuButton.setAttribute("aria-expanded", "false"); mobileMenu.hidden = true; });
 }
 
-const navLinks = $$(".nav__links a");
+const navLinks = $$('.nav__links a[href^="#"]');  // in-page links only; external ones have no section
 const spy = new IntersectionObserver((entries) => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
     for (const link of navLinks) link.classList.toggle("is-active", link.hash === `#${entry.target.id}`);
   }
 }, { rootMargin: "-45% 0px -50% 0px" });
-for (const link of navLinks) { const section = $(link.hash); if (section) spy.observe(section); }
+for (const link of navLinks) { const section = link.hash && $(link.hash); if (section) spy.observe(section); }
 
 /* ---------- Scroll reveal ---------- */
 const reveal = new IntersectionObserver((entries) => {
