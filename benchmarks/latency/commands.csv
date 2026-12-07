@@ -1,0 +1,31 @@
+id,command,expected_action
+1,Open Calculator,open_application
+2,Close Calculator,close_application
+3,Switch back to the previous app,switch_application
+4,Hide Finder,hide_application
+5,Force quit Xcode,force_quit_application
+6,Put this window on the left half,window_control
+7,Undo that,app_command
+8,Click the File menu,click_element
+9,What's on my screen?,ask
+10,Type hello world,type_text
+11,Press escape,press_key
+12,Scroll down,scroll
+13,Go to apple.com,open_url
+14,Search for the weather in Delhi,search_web
+15,Take a screenshot,take_screenshot
+16,Open my Downloads folder,open_location
+17,Find my resume PDF,find_file
+18,Create a folder called Projects on the Desktop,create_folder
+19,Delete the selected file,trash_selected_files
+20,Set the volume to 40 percent,system_control
+21,Open Bluetooth settings,open_settings
+22,How much battery do I have?,get_info
+23,Pause the music,media_control
+24,Play lofi music on YouTube,play_media
+25,Make a note to buy milk,create_note
+26,Remind me in 10 minutes to stretch,create_reminder
+27,What's on my calendar tomorrow?,list_events
+28,Add a meeting tomorrow at 3 PM,create_event
+29,Draft an email to rahul at example dot com about the report,compose_email
+30,Copy hello world to the clipboard,set_clipboard

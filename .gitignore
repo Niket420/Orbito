@@ -272,7 +272,11 @@ xcuserdata/
 .benchmarks/
 .experiments
 .toDo.md
-# Latency benchmark results (scripts/bench_latency.py)
-benchmarks/
+# Latency benchmark (scripts/bench_latency.py): share the command set, ignore results
+benchmarks/*
+!benchmarks/latency/
+benchmarks/latency/*
+!benchmarks/latency/commands.csv
+!benchmarks/latency/README.md
 learn.md
 toDo.md

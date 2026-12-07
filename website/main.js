@@ -1,8 +1,4 @@
-// Orbito website: the waitlist, the hero demo, command tabs and "coming soon" popups.
-
-// Waitlist sign-ups go to a Formspree form (free). Create one at formspree.io and paste
-// its ID here, e.g. "xyzabcde". While it's empty, the form explains it isn't connected.
-const WAITLIST_FORM_ID = "xdegvdvr";
+// Orbito website: copying the install command, the hero demo and the command tabs.
 
 document.documentElement.classList.add("js");
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -68,107 +64,21 @@ $$("[data-count]").forEach((el) => counter.observe(el));
 
 const escapeHTML = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-/* ---------- Waitlist ---------- */
-const JOINED_KEY = "orbito-waitlist-joined";
-const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
-const remembered = () => { try { return localStorage.getItem(JOINED_KEY) === "1"; } catch { return false; } };
-const remember = () => { try { localStorage.setItem(JOINED_KEY, "1"); } catch { /* private mode */ } };
-
-function markJoined(form, text = "You're on the list. We'll email you when your invite is ready.") {
-  form.classList.add("is-done");
-  for (const field of form.elements) field.disabled = true;
-  $("[data-label]", form).textContent = "You're on the list";
-  const message = form.querySelector("[data-waitlist-msg]") || form.nextElementSibling;
-  if (message?.matches("[data-waitlist-msg]")) {
-    message.textContent = text;
-    message.className = "waitlist-msg is-ok";
-  }
-}
-
-for (const form of $$("[data-waitlist]")) {
-  const message = form.querySelector("[data-waitlist-msg]") || form.nextElementSibling;
-  const say = (text, kind = "") => { message.textContent = text; message.className = `waitlist-msg ${kind}`; };
-  const email = form.elements.email;
-  if (remembered()) markJoined(form, "You're already on the list. Thanks!");
-  email.addEventListener("input", () => { email.removeAttribute("aria-invalid"); say(""); });
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    data.email = (data.email || "").trim();
-    if (data.company) return;  // filled in by a bot
-    if (!isEmail(data.email)) {
-      email.setAttribute("aria-invalid", "true");
-      say("Enter a valid email address.", "is-error");
-      email.focus();
-      return;
-    }
-    if (!WAITLIST_FORM_ID) {
-      say("The waitlist isn't connected yet. Please check back soon.", "is-error");
-      console.warn("Orbito: set WAITLIST_FORM_ID in main.js to collect sign-ups.");
-      return;
-    }
-    const button = form.querySelector("button[type=submit]");
-    const label = $("[data-label]", form);
-    button.disabled = true;
-    label.textContent = "Joining…";
+/* ---------- Copy the install command ---------- */
+for (const box of $$("[data-install]")) {
+  const button = $("[data-copy]", box);
+  const label = $("[data-label]", button);
+  const command = $("[data-install-cmd]", box);
+  button.addEventListener("click", async () => {
     try {
-      delete data.company;
-      const response = await fetch(`https://formspree.io/f/${WAITLIST_FORM_ID}`, {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw new Error(`status ${response.status}`);
-      remember();
-      for (const other of $$("[data-waitlist]")) markJoined(other);
+      await navigator.clipboard.writeText(command.textContent);
+      label.textContent = "Copied ✓";
     } catch {
-      button.disabled = false;
-      label.textContent = "Join the waitlist";
-      say("That didn't go through. Check your connection and try again.", "is-error");
+      // No clipboard access (old browser, insecure context): select it so ⌘C works.
+      getSelection().selectAllChildren(command);
+      label.textContent = "Press ⌘C";
     }
-  });
-}
-
-/* ---------- "Code coming soon" dialog ---------- */
-const soon = $("#code-soon");
-const SOON_COPY = {
-  code: {
-    kicker: "Open source, soon",
-    title: "The code isn't public <em>yet.</em>",
-    text: "Orbito is still being polished. Once it's ready, the full source goes up on GitHub for anyone to read, run and improve. Until then, join the waitlist and we'll tell you the moment it's out.",
-    joined: "Orbito is still being polished. Once it's ready, the full source goes up on GitHub. You're already on the waitlist, so you'll hear the moment it's out.",
-  },
-  bug: {
-    kicker: "Early access, soon",
-    title: "Nothing to break <em>yet.</em>",
-    text: "Orbito isn't out yet, so there are no bugs for you to find. Join the waitlist, and when your invite arrives you'll get a direct way to report anything that goes wrong.",
-    joined: "Orbito isn't out yet, so there are no bugs for you to find. You're already on the waitlist, and your invite will include a direct way to report anything that goes wrong.",
-  },
-};
-if (soon?.showModal) {
-  for (const link of $$("[data-code-soon]")) {
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      if (!mobileMenu.hidden) menuButton.click();
-      const joined = remembered();
-      const copy = SOON_COPY[link.dataset.codeSoon === "bug" ? "bug" : "code"];
-      $("[data-soon-kicker]", soon).textContent = copy.kicker;
-      $("[data-soon-title]", soon).innerHTML = copy.title;
-      $("[data-soon-text]", soon).textContent = joined ? copy.joined : copy.text;
-      $("[data-soon-join]", soon).hidden = joined;
-      $(".btn--ghost", soon).textContent = joined ? "Got it" : "Maybe later";
-      soon.showModal();
-    });
-  }
-  for (const button of $$("[data-soon-close]", soon)) button.addEventListener("click", () => soon.close());
-  soon.addEventListener("click", (event) => { if (event.target === soon) soon.close(); });  // backdrop
-  $("[data-soon-join]", soon).addEventListener("click", (event) => {
-    event.preventDefault();
-    soon.close();
-    $("#waitlist").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-    const email = $("#waitlist [name=email]");
-    if (email && !email.disabled) setTimeout(() => email.focus({ preventScroll: true }), reducedMotion ? 0 : 500);
+    setTimeout(() => { label.textContent = "Copy"; }, 2000);
   });
 }
 
