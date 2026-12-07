@@ -189,7 +189,7 @@ def test_groq_returns_tool_call_plan():
 
 
 def test_groq_retries_rate_limit_then_succeeds(monkeypatch):
-    monkeypatch.setattr("app.llm.groq.time.sleep", lambda s: None)
+    monkeypatch.setattr("app.llm.openai_compat.time.sleep", lambda s: None)
     responses = iter([httpx.Response(429, headers={"retry-after": "0"}), _tool_call({"actions": []})])
     assert _groq(lambda r: next(responses)).propose_plan("hi") == {"actions": []}
 
@@ -205,7 +205,7 @@ def test_groq_retries_rate_limit_then_succeeds(monkeypatch):
     ],
 )
 def test_groq_maps_errors(monkeypatch, response, expected):
-    monkeypatch.setattr("app.llm.groq.time.sleep", lambda s: None)
+    monkeypatch.setattr("app.llm.openai_compat.time.sleep", lambda s: None)
     with pytest.raises(expected):
         _groq(lambda r: response).propose_plan("hi")
 

@@ -30,8 +30,8 @@ struct SettingsView: View {
                         Text(preset.label).tag(preset)
                     }
                 }
-                Text("Tap both keys: Orbito listens and sends your command when you stop talking. "
-                     + "Or hold them while you speak and let go to send.")
+                Text("Hold both keys while you speak and let go to send. "
+                     + "Or tap them: Orbito listens and sends your command when you stop talking.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Send automatically after speaking", isOn: $autoSendShortcut)
                 Toggle("Launch Orbito at login", isOn: Binding(get: { launchAtLogin.isOn },
@@ -41,18 +41,16 @@ struct SettingsView: View {
                 }
             }
 
+            AIProviderSection(backend: assistant.backend)
+
             Section("Backend") {
                 LabeledContent("Status", value: assistant.backend.connection.label)
                 if case .offline(let reason) = assistant.backend.connection {
                     Text(reason).font(.caption).foregroundStyle(Theme.danger)
                 }
                 if let health = assistant.backend.health {
-                    LabeledContent("Planner", value: providerLabel(health.llmProvider,
-                                                                   real: health.llmProvider == "groq" ? "Groq" : "AWS Bedrock"))
-                    LabeledContent("Speech", value: providerLabel(health.speechProvider,
-                                                                  real: health.speechProvider == "groq-whisper"
-                                                                      ? "Groq Whisper (Whistle when offline)"
-                                                                      : "Cactus Whistle (on-device)"))
+                    LabeledContent("Planner", value: Self.plannerLabel(health.llmProvider))
+                    LabeledContent("Speech", value: Self.speechLabel(health.speechProvider))
                 }
                 LabeledContent("Address", value: assistant.backend.client.baseURL.absoluteString)
                 TextField("Port (applies after relaunch)", value: $port, format: .number.grouping(.never))
@@ -100,7 +98,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 500, height: 620)
+        .frame(width: 520, height: 680)
         .tint(Theme.accent)
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             accessibilityTrusted = AccessibilityController.isTrusted
@@ -108,8 +106,107 @@ struct SettingsView: View {
         }
     }
 
-    private func providerLabel(_ provider: String, real: String) -> String {
-        provider == "mock" ? "Mock (not configured)" : real
+    static func plannerLabel(_ provider: String) -> String {
+        switch provider {
+        case "mock": "Mock (not configured)"
+        case "bedrock": "AWS Bedrock"
+        case "custom": "Your model server"
+        default: PlannerChoice(rawValue: provider)?.label ?? provider
+        }
+    }
+
+    static func speechLabel(_ provider: String) -> String {
+        switch provider {
+        case "mock": "Mock (not configured)"
+        case "groq-whisper": "Groq Whisper (on-device when offline)"
+        case "openai-transcribe": "OpenAI (on-device when offline)"
+        default: "Cactus Whistle (on-device)"
+        }
+    }
+}
+
+/// Bring your own key: pick the AI provider, paste a key (stored in the Keychain), apply.
+private struct AIProviderSection: View {
+    let backend: BackendManager
+    @State private var ai = AIProviderSettings.shared
+    @State private var plannerKey = ""
+    @State private var speechKey = ""
+    @State private var applied = false
+
+    var body: some View {
+        @Bindable var ai = ai
+        Section("AI provider (your own key)") {
+            Picker("Planner", selection: $ai.planner) {
+                ForEach(PlannerChoice.allCases) { Text($0.label).tag($0) }
+            }
+            if ai.planner != .builtIn {
+                keyRow(for: ai.planner, draft: $plannerKey, optional: ai.planner == .custom)
+                TextField("Model", text: $ai.model, prompt: Text(ai.planner.defaultModel))
+                if ai.planner == .custom {
+                    TextField("Server address", text: $ai.baseURL, prompt: Text("http://localhost:11434/v1"))
+                }
+            }
+            Picker("Speech to text", selection: $ai.speech) {
+                ForEach(SpeechChoice.allCases) { Text($0.label).tag($0) }
+            }
+            if let provider = ai.speech.keyProvider, provider != ai.planner {
+                keyRow(for: provider, draft: $speechKey, optional: false)
+            }
+            if let problem = ai.problem {
+                Text(problem).font(.caption).foregroundStyle(Theme.danger)
+            }
+            HStack {
+                Button("Apply and restart backend") {
+                    backend.restart()
+                    applied = true
+                }
+                .disabled(ai.problem != nil)
+                if applied && backend.connection == .connected, let health = backend.health {
+                    Text("Now using \(SettingsView.plannerLabel(health.llmProvider))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(backend.ownsProcess || backend.connection != .connected
+                 ? "Keys are stored in your Mac's Keychain and only sent to the provider you choose."
+                 : "A backend you started yourself is running, so these settings won't apply to it. "
+                   + "Stop it (or use its backend/.env) to use them.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .onChange(of: ai.planner) { _, _ in
+            ai.model = ""
+            applied = false
+        }
+    }
+
+    @ViewBuilder
+    private func keyRow(for provider: PlannerChoice, draft: Binding<String>, optional: Bool) -> some View {
+        LabeledContent("\(provider.label) API key" + (optional ? " (optional)" : "")) {
+            HStack(spacing: 8) {
+                SecureField("API key", text: draft,
+                            prompt: Text(ai.hasKey(provider) ? "Saved ✓ (paste a new one to replace)" : "Paste your key here"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(minWidth: 200)
+                    .onSubmit { save(draft, for: provider) }
+                Button(ai.hasKey(provider) && draft.wrappedValue.isEmpty ? "Remove" : "Save") {
+                    save(draft, for: provider)  // empty removes it
+                }
+                .disabled(!ai.hasKey(provider) && draft.wrappedValue.isEmpty)
+            }
+        }
+        if let url = provider.keyURL {
+            HStack {
+                Text(ai.hasKey(provider) ? "Key saved in your Keychain." : "Don't have one?")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Link("Get a \(provider.label) key ↗", destination: url).font(.caption)
+            }
+        }
+    }
+
+    private func save(_ draft: Binding<String>, for provider: PlannerChoice) {
+        ai.setKey(draft.wrappedValue, for: provider)
+        draft.wrappedValue = ""
     }
 }
 

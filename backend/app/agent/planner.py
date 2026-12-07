@@ -71,19 +71,70 @@ def _bedrock(settings: Settings) -> LLMProvider:
     return BedrockProvider(settings.bedrock_model_id, settings.aws_region, settings.bedrock_timeout_seconds)
 
 
-def _groq(settings: Settings) -> LLMProvider:
-    from app.llm.groq import GroqProvider
-
-    if not settings.groq_api_key:
-        raise LLMUnavailableError("GROQ_API_KEY is not set")
-    if not settings.groq_model_id:
-        raise LLMUnavailableError("ORBITO_GROQ_MODEL_ID is not set")
-    return GroqProvider(
-        settings.groq_api_key.get_secret_value(), settings.groq_model_id, settings.groq_timeout_seconds
-    )
+# Fast, tool-calling models; users can pick another in Settings (ORBITO_LLM_MODEL).
+DEFAULT_MODELS = {
+    "groq": "openai/gpt-oss-120b",
+    "openai": "gpt-4.1-mini",
+    "anthropic": "claude-haiku-5-5",
+    "gemini": "gemini-2.5-flash",
+    "openrouter": "openai/gpt-oss-120b",
+}
 
 
-_PROVIDERS = {"bedrock": _bedrock, "groq": _groq}
+def _model(settings: Settings, name: str, specific: str | None = None) -> str:
+    model = settings.llm_model or specific or DEFAULT_MODELS.get(name)
+    if not model:
+        raise LLMUnavailableError("ORBITO_LLM_MODEL is not set")
+    return model
+
+
+def _key(settings: Settings, name: str) -> str:
+    secret = getattr(settings, f"{name}_api_key")
+    if not secret:
+        raise LLMUnavailableError(f"no {name} API key")
+    return secret.get_secret_value()
+
+
+def _openai_like(name: str):
+    def build(settings: Settings) -> LLMProvider:
+        from app.llm.openai_compat import PRESETS, OpenAICompatibleProvider
+
+        key = _key(settings, name)
+        specific = settings.groq_model_id if name == "groq" else None
+        base_url, label = PRESETS[name]
+        return OpenAICompatibleProvider(key, _model(settings, name, specific), base_url, name, label,
+                                        settings.llm_timeout_seconds)
+    return build
+
+
+def _anthropic(settings: Settings) -> LLMProvider:
+    from app.llm.anthropic import AnthropicProvider
+
+    return AnthropicProvider(_key(settings, "anthropic"), _model(settings, "anthropic"),
+                             settings.llm_timeout_seconds)
+
+
+def _custom(settings: Settings) -> LLMProvider:
+    from app.llm.openai_compat import OpenAICompatibleProvider
+
+    if not settings.llm_base_url:
+        raise LLMUnavailableError("ORBITO_LLM_BASE_URL is not set")
+    key = settings.custom_api_key.get_secret_value() if settings.custom_api_key else None
+    return OpenAICompatibleProvider(key, _model(settings, "custom"), settings.llm_base_url.rstrip("/"),
+                                    "custom", "Your model server", settings.llm_timeout_seconds)
+
+
+# "auto" tries these in order; "custom" must be chosen explicitly.
+_PROVIDERS = {
+    "bedrock": _bedrock,
+    "groq": _openai_like("groq"),
+    "anthropic": _anthropic,
+    "openai": _openai_like("openai"),
+    "gemini": _openai_like("gemini"),
+    "openrouter": _openai_like("openrouter"),
+    "custom": _custom,
+}
+_AUTO = ["bedrock", "groq", "anthropic", "openai", "gemini", "openrouter"]
 
 
 def build_llm_provider(settings: Settings) -> LLMProvider:
@@ -91,7 +142,7 @@ def build_llm_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "mock":
         return MockLLMProvider()
 
-    names = list(_PROVIDERS) if settings.llm_provider == "auto" else [settings.llm_provider]
+    names = _AUTO if settings.llm_provider == "auto" else [settings.llm_provider]
     reasons = {}
     for name in names:
         try:

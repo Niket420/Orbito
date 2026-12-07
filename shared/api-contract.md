@@ -68,8 +68,9 @@ Action `status` values:
 { "status": "ok", "version": "0.1.0", "llm_provider": "bedrock", "speech_provider": "whistle" }
 ```
 
-`llm_provider` is `"groq"`, `"bedrock"`, or `"mock"`. `speech_provider` is
-`"whistle"` or `"mock"`. A value of `"mock"` means a labelled mock is in use.
+`llm_provider` is `"bedrock"`, `"groq"`, `"openai"`, `"anthropic"`, `"gemini"`,
+`"openrouter"`, `"custom"` or `"mock"`. `speech_provider` is `"groq-whisper"`,
+`"openai-transcribe"`, `"whistle"` or `"mock"`. A value of `"mock"` means a labelled mock is in use.
 
 ### `POST /tasks` → 201
 

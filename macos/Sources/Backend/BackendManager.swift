@@ -120,6 +120,8 @@ final class BackendManager {
         env["NEEDLE_TELEMETRY"] = "0"
         // Lets the backend exit on its own if this app crashes or is force-quit.
         env["ORBITO_PARENT_PID"] = String(ProcessInfo.processInfo.processIdentifier)
+        // The user's own AI provider and keys (from the Keychain), if they chose one.
+        env.merge(AIProviderSettings.shared.backendEnvironment()) { _, mine in mine }
         process.environment = env
 
         if let log = Self.openLogFile() {

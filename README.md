@@ -44,7 +44,30 @@ scripts/dev.sh test      # backend pytest + Swift tests
 scripts/package.sh       # build build/Orbito.app (see "Packaging")
 ```
 
-## Configuring the planner (Groq or AWS Bedrock)
+## Bring your own key (Settings → AI provider)
+
+The easiest setup: open **Settings → AI provider**, choose a planner, paste your API key
+and click **Apply and restart backend**.
+
+| Planner | Default model | Get a key |
+|---|---|---|
+| OpenAI | `gpt-4.1-mini` | platform.openai.com |
+| Anthropic (Claude) | `claude-haiku-5-5` | console.anthropic.com |
+| Google Gemini | `gemini-2.5-flash` | aistudio.google.com |
+| Groq | `openai/gpt-oss-120b` | console.groq.com |
+| OpenRouter (hundreds of models, one key) | `openai/gpt-oss-120b` | openrouter.ai |
+| Custom server (Ollama, LM Studio, vLLM…) | your choice | none needed |
+
+You can type any other model name, but it must support tool calling. For speech-to-text,
+choose Groq Whisper or OpenAI, which reuse that provider's key, or **On this Mac** to keep
+audio local.
+
+Keys are stored in the macOS **Keychain** and passed only to the backend the app starts
+(through its environment). They're never written to a file or logged, and each key goes
+only to its own provider. "Built-in" uses `backend/.env` instead (below), which is handy
+for development.
+
+## Configuring the planner in backend/.env (Groq or AWS Bedrock)
 
 If no LLM is configured, the backend uses a **mock planner**. The header shows
 a "Mock planner" badge while it's active. The mock planner is rule-based and only
@@ -53,7 +76,10 @@ understands simple commands such as "open Notes", "go to apple.com" or
 
 Put all keys in `backend/.env`, which git ignores. Never put them in `.env.example`,
 because that file is committed. With `ORBITO_LLM_PROVIDER=auto` (the default),
-Orbito uses Bedrock if it's fully configured, then Groq, then the mock planner.
+Orbito uses the first configured provider: Bedrock, Groq, Anthropic, OpenAI, Gemini,
+then OpenRouter. With none configured, it uses the mock planner. `OPENAI_API_KEY`,
+`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and `ORBITO_LLM_MODEL` work
+here too (see `.env.example`).
 
 ### Groq
 

@@ -23,7 +23,7 @@ from app.config import Settings, get_settings, resolve_api_token
 from app.logging.setup import configure_logging
 from app.speech.base import AudioFormatError, SpeechError, SpeechRecognizer
 from app.speech.cactus_whistle import WhistleRecognizer, whistle_installed
-from app.speech.groq_whisper import FallbackRecognizer, GroqWhisperRecognizer
+from app.speech.groq_whisper import FallbackRecognizer, GroqWhisperRecognizer, openai_recognizer
 from app.speech.mock import MockSpeechRecognizer
 from app.speech.voice_stream import build_voice_stream, prepare_models, voice_installed
 from app.storage.repository import TaskRepository
@@ -34,19 +34,26 @@ log = logging.getLogger(__name__)
 
 
 def build_speech(settings: Settings, whistle: WhistleRecognizer | None) -> SpeechRecognizer:
-    if settings.speech_provider == "mock":
+    """Cloud Whisper (Groq, else OpenAI) with Whistle as the offline fallback, else Whistle."""
+    choice = settings.speech_provider
+    if choice == "mock":
         return MockSpeechRecognizer()
-    if settings.speech_provider in ("auto", "groq") and settings.groq_api_key:
-        groq = GroqWhisperRecognizer(settings.groq_api_key.get_secret_value(),
-                                     settings.groq_whisper_model, settings.speech_language)
-        return FallbackRecognizer(groq, whistle) if whistle else groq
-    if settings.speech_provider == "groq":
-        raise RuntimeError("ORBITO_SPEECH_PROVIDER=groq but GROQ_API_KEY is not set")
+    cloud = None
+    if choice in ("auto", "groq") and settings.groq_api_key:
+        cloud = GroqWhisperRecognizer(settings.groq_api_key.get_secret_value(),
+                                      settings.groq_whisper_model, settings.speech_language)
+    elif choice in ("auto", "openai") and settings.openai_api_key:
+        cloud = openai_recognizer(settings.openai_api_key.get_secret_value(),
+                                  settings.openai_speech_model, settings.speech_language)
+    if cloud:
+        return FallbackRecognizer(cloud, whistle) if whistle else cloud
+    if choice in ("groq", "openai"):
+        raise RuntimeError(f"ORBITO_SPEECH_PROVIDER={choice} but its API key is not set")
     if whistle:
         return whistle
-    if settings.speech_provider == "whistle":
+    if choice == "whistle":
         raise RuntimeError("ORBITO_SPEECH_PROVIDER=whistle but cactus-needle is not installed")
-    log.warning("speech_fallback_to_mock", extra={"reason": "no Groq key and cactus-needle not installed"})
+    log.warning("speech_fallback_to_mock", extra={"reason": "no cloud speech key and cactus-needle not installed"})
     return MockSpeechRecognizer()
 
 
